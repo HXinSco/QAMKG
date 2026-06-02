@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}疾病问答系统{% endblock %}
+
+{% block css %}
+{{ super() }}
+<style>
+.content-wrapper {
+    margin-left: 0px;
+    padding: 20px;
+    margin-top: 70px;
+}
+.chat-container {
+    height: 500px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    padding: 15px;
+    margin-bottom: 20px;
+    background-color: #f9f9f9;
+}
+.chat-message {
+    margin-bottom: 15px;
+    padding: 10px 15px;
+    border-radius: 5px;
+    max-width: 80%;
+    clear: both;
+}
+.user-message {
+    background-color: #dcf8c6;
+    float: right;
+}
+.bot-message {
+    background-color: #ffffff;
+    float: left;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+}
+.message-time {
+    font-size: 0.7em;
+    color: #999;
+    margin-top: 5px;
+    display: block;
+}
+.input-area {
+    display: flex;
+    margin-top: 20px;
+}
+.input-area input {
+    flex-grow: 1;
+    border-radius: 4px 0 0 4px;
+}
+.input-area button {
+    border-radius: 0 4px 4px 0;
+}
+.system-message {
+    text-align: center;
+    color: #888;
+    margin: 10px 0;
+    font-style: italic;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <h4 class="card-title">疾病自诊问答系统</h4>
+                    <p class="card-description">
+                        您可以询问任何与疾病相关的问题，例如症状、治疗方法、饮食建议等。
+                    </p>
+                    
+                    <div class="chat-container" id="chat-container">
+                        <div class="system-message">会话开始，请输入您的问题</div>
+                        <!-- 聊天消息将在这里动态添加 -->
+                    </div>
+                    
+                    <div class="input-area">
+                        <input type="text" class="form-control" id="user-input" placeholder="请输入您的问题，例如: 感冒有什么症状？" onkeypress="if(event.keyCode == 13) sendMessage()">
+                        <button class="btn btn-primary" onclick="sendMessage()">
+                            <i class="fa fa-paper-plane"></i> 发送
+                        </button>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <h5>常见问题示例：</h5>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <button class="btn btn-outline-secondary btn-sm mb-2 w-100" onclick="insertQuestion('感冒有什么症状？')">感冒有什么症状？</button>
+                            </div>
+                            <div class="col-md-4">
+                                <button class="btn btn-outline-secondary btn-sm mb-2 w-100" onclick="insertQuestion('高血压的治疗方法有哪些？')">高血压的治疗方法有哪些？</button>
+                            </div>
+                            <div class="col-md-4">
+                                <button class="btn btn-outline-secondary btn-sm mb-2 w-100" onclick="insertQuestion('糖尿病患者应该吃什么？')">糖尿病患者应该吃什么？</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block js %}
+{{ super() }}
+<script>
+function sendMessage() {
+    const userInput = document.getElementById('user-input');
+    const message = userInput.value.trim();
+    
+    if (message === '') {
+        return;
+    }
+    
+    // 添加用户消息到聊天窗口
+    addMessage(message, 'user');
+    userInput.value = '';
+    
+    // 显示机器人正在输入
+    addTypingIndicator();
+    
+    // 调用后端API获取回答
+    fetch('/chat/bot', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ question: message })
+    })
+    .then(response => response.json())
+    .then(data => {
+        // 移除正在输入指示器
+        removeTypingIndicator();
+        
+        // 添加机器人回答到聊天窗口
+        addMessage(data.answer, 'bot');
+        
+        // 自动滚动到底部
+        scrollToBottom();
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        removeTypingIndicator();
+        addMessage('抱歉，服务器出现错误，请稍后再试。', 'bot');
+    });
+    
+    // 自动滚动到底部
+    scrollToBottom();
+}
+
+function addMessage(message, sender) {
+    const chatContainer = document.getElementById('chat-container');
+    const messageElement = document.createElement('div');
+    messageElement.classList.add('chat-message');
+    
+    if (sender === 'user') {
+        messageElement.classList.add('user-message');
+    } else {
+        messageElement.classList.add('bot-message');
+    }
+    
+    const now = new Date();
+    const time = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+    
+    messageElement.innerHTML = `
+        ${message}
+        <span class="message-time">${time}</span>
+    `;
+    
+    chatContainer.appendChild(messageElement);
+    
+    // 添加一个清除浮动的元素
+    const clearDiv = document.createElement('div');
+    clearDiv.style.clear = 'both';
+    chatContainer.appendChild(clearDiv);
+}
+
+function addTypingIndicator() {
+    const chatContainer = document.getElementById('chat-container');
+    const indicatorElement = document.createElement('div');
+    indicatorElement.id = 'typing-indicator';
+    indicatorElement.classList.add('chat-message', 'bot-message');
+    indicatorElement.innerText = '正在输入...';
+    chatContainer.appendChild(indicatorElement);
+    
+    // 添加一个清除浮动的元素
+    const clearDiv = document.createElement('div');
+    clearDiv.style.clear = 'both';
+    chatContainer.appendChild(clearDiv);
+    
+    scrollToBottom();
+}
+
+function removeTypingIndicator() {
+    const indicator = document.getElementById('typing-indicator');
+    if (indicator) {
+        indicator.remove();
+    }
+}
+
+function scrollToBottom() {
+    const chatContainer = document.getElementById('chat-container');
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+function insertQuestion(question) {
+    document.getElementById('user-input').value = question;
+    document.getElementById('user-input').focus();
+}
+</script>
+{% endblock %}

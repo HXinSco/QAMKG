@@ -1,0 +1,755 @@
+{% extends "base.html" %}
+
+{% block title %}医疗知识图谱管理{% endblock %}
+
+{% block css %}
+{{ super() }}
+<style>
+.content-wrapper {
+    margin-left: 0px;
+    padding: 20px;
+    margin-top: 70px;
+}
+.graph-options {
+    margin-bottom: 20px;
+}
+.node-edge-controls {
+    border: 1px solid #ddd;
+    padding: 15px;
+    border-radius: 5px;
+    margin-bottom: 20px;
+}
+.graph-container {
+    height: 600px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+}
+.form-row {
+    margin-bottom: 10px;
+}
+.legend-item {
+    display: inline-block;
+    margin-right: 15px;
+}
+.legend-color {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    margin-right: 5px;
+    border-radius: 3px;
+    vertical-align: middle;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <h4 class="card-title">医疗知识图谱管理</h4>
+                    <p class="card-description">
+                        查看和管理系统的医疗知识图谱，包括实体和关系的添加、修改和删除。
+                    </p>
+
+                    <!-- 图谱筛选和操作控制 -->
+                    <div class="graph-options">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>实体类型筛选</label>
+                                    <select class="form-control" id="entity-type-filter">
+                                        <option value="all">全部显示</option>
+                                        <option value="Disease">疾病</option>
+                                        <option value="Symptom">症状</option>
+                                        <option value="Department">科室</option>
+                                        <option value="Drug">药品</option>
+                                        <option value="Food">食物</option>
+                                        <option value="Check">检查</option>
+                                        <option value="Producer">药品大类</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>关系类型筛选</label>
+                                    <select class="form-control" id="relation-type-filter">
+                                        <option value="all">全部显示</option>
+                                        <option value="has_symptom">有症状</option>
+                                        <option value="belongs_to">属于</option>
+                                        <option value="common_drug">常用药物</option>
+                                        <option value="recommand_drug">推荐药物</option>
+                                        <option value="do_eat">宜吃食物</option>
+                                        <option value="no_eat">忌吃食物</option>
+                                        <option value="recommand_eat">推荐食物</option>
+                                        <option value="need_check">诊断检查</option>
+                                        <option value="acompany_with">并发症</option>
+                                        <option value="drugs_of">生产药品</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>实体名称搜索</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="entity-search" placeholder="输入实体名称">
+                                        <div class="input-group-append">
+                                            <button class="btn btn-primary" onclick="searchEntity()">
+                                                <i class="fa fa-search"></i> 搜索
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6 d-flex align-items-end">
+                                <button class="btn btn-primary mr-2" onclick="applyFilters()">
+                                    <i class="fa fa-filter"></i> 应用筛选
+                                </button>
+                                <button class="btn btn-secondary" onclick="resetFilters()">
+                                    <i class="fa fa-refresh"></i> 重置
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-3">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">知识图谱可视化</div>
+                <div class="card-body">
+                    <div id="graph-container" style="width: 100%; height: 600px;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <!-- 节点详情面板 -->
+            <div class="card mb-3" id="node-details-panel" style="display: none;">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">节点详情</h5>
+                </div>
+                <div class="card-body">
+                    <h5 id="detail-name" class="mb-3"></h5>
+                    <div class="mb-2">
+                        <strong>类型:</strong> <span id="detail-type"></span>
+                    </div>
+                    <div class="mb-2">
+                        <strong>ID:</strong> <span id="detail-id"></span>
+                    </div>
+                    <div id="detail-extra-info" class="mt-3"></div>
+                </div>
+            </div>
+            <!-- 筛选和添加面板 -->
+            <div class="card">
+                <div class="card-header">筛选和添加</div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-md-12">
+                            <label>实体类型</label>
+                            <select class="form-control" id="node-type">
+                                <option value="Disease">疾病</option>
+                                <option value="Symptom">症状</option>
+                                <option value="Department">科室</option>
+                                <option value="Drug">药品</option>
+                                <option value="Food">食物</option>
+                                <option value="Check">检查</option>
+                                <option value="Producer">药品大类</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-12">
+                            <label>实体名称</label>
+                            <input type="text" class="form-control" id="node-name">
+                        </div>
+                    </div>
+                    <button class="btn btn-success btn-sm btn-block" onclick="addNode()">
+                        <i class="fa fa-plus"></i> 添加节点
+                    </button>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">关系操作</div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-md-12">
+                            <label>源节点</label>
+                            <input type="text" class="form-control" id="source-node">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-12">
+                            <label>关系类型</label>
+                            <select class="form-control" id="relation-type">
+                                <option value="has_symptom">有症状</option>
+                                <option value="belongs_to">属于</option>
+                                <option value="common_drug">常用药物</option>
+                                <option value="recommand_drug">推荐药物</option>
+                                <option value="do_eat">宜吃食物</option>
+                                <option value="no_eat">忌吃食物</option>
+                                <option value="recommand_eat">推荐食物</option>
+                                <option value="need_check">诊断检查</option>
+                                <option value="acompany_with">并发症</option>
+                                <option value="drugs_of">生产药品</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-12">
+                            <label>目标节点</label>
+                            <input type="text" class="form-control" id="target-node">
+                        </div>
+                    </div>
+                    <button class="btn btn-success btn-sm btn-block" onclick="addRelation()">
+                        <i class="fa fa-plus"></i> 添加关系
+                    </button>
+                </div>
+            </div>
+            <button class="btn btn-danger btn-block" onclick="deleteSelected()">
+                <i class="fa fa-trash"></i> 删除选中
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block js %}
+{{ super() }}
+<script src="../static/js/echarts.min.js"></script>
+<script>
+// 初始化图表
+let myChart;
+let graphData = {
+    nodes: [],
+    links: []
+};
+let currentSelectedNode = null;
+
+// 定义节点类别
+const categories = [
+    { name: '疾病', itemStyle: { color: '#ff7f50' } },
+    { name: '症状', itemStyle: { color: '#87ceeb' } },
+    { name: '科室', itemStyle: { color: '#32cd32' } },
+    { name: '药品', itemStyle: { color: '#6495ed' } },
+    { name: '食物', itemStyle: { color: '#ff69b4' } },
+    { name: '检查', itemStyle: { color: '#ba55d3' } },
+    { name: '药品大类', itemStyle: { color: '#cd853f' } }
+];
+
+// 节点类型与categories的映射
+const categoryMap = {
+    'Disease': 0,
+    'Symptom': 1,
+    'Department': 2,
+    'Drug': 3,
+    'Food': 4,
+    'Check': 5,
+    'Producer': 6
+};
+
+// 获取节点类别索引
+function getCategoryIndex(category) {
+    return categoryMap[category] || 0;
+}
+
+// 定义关系类型与有效节点类型的映射
+const relationConstraints = {
+    'has_symptom': {source: 'Disease', target: 'Symptom', description: '疾病→症状'},
+    'belongs_to': [{source: 'Disease', target: 'Department', description: '疾病→科室'},
+                  {source: 'Department', target: 'Department', description: '科室→科室'}],
+    'common_drug': {source: 'Disease', target: 'Drug', description: '疾病→药品'},
+    'recommand_drug': {source: 'Disease', target: 'Drug', description: '疾病→药品'},
+    'do_eat': {source: 'Disease', target: 'Food', description: '疾病→食物'},
+    'no_eat': {source: 'Disease', target: 'Food', description: '疾病→食物'},
+    'recommand_eat': {source: 'Disease', target: 'Food', description: '疾病→食物'},
+    'need_check': {source: 'Disease', target: 'Check', description: '疾病→检查'},
+    'acompany_with': {source: 'Disease', target: 'Disease', description: '疾病→疾病'},
+    'drugs_of': {source: 'Producer', target: 'Drug', description: '药品大类→药品'}
+};
+
+// 关系类型变化时显示提示
+document.getElementById('relation-type').addEventListener('change', function() {
+    const relationType = this.value;
+    const constraint = relationConstraints[relationType];
+    
+    let tipText = '';
+    if (Array.isArray(constraint)) {
+        tipText = constraint.map(c => c.description).join(' 或 ');
+    } else if (constraint) {
+        tipText = constraint.description;
+    }
+    
+    // 显示提示信息
+    let tipElement = document.getElementById('relation-type-tip');
+    if (!tipElement) {
+        tipElement = document.createElement('small');
+        tipElement.id = 'relation-type-tip';
+        tipElement.className = 'form-text text-muted';
+        this.parentNode.appendChild(tipElement);
+    }
+    
+    tipElement.textContent = `有效关系: ${tipText}`;
+});
+
+// 初始时触发一次change事件显示提示
+document.getElementById('relation-type').dispatchEvent(new Event('change'));
+
+// 图表初始化
+function initChart() {
+    try {
+        console.log('开始初始化图表...');
+        const container = document.getElementById('graph-container');
+        if (!container) {
+            console.error('找不到图表容器元素');
+            return;
+        }
+        
+        myChart = echarts.init(container);
+        console.log('ECharts实例已创建');
+        
+        // 配置图表选项
+        let option = {
+            title: {
+                text: '医疗知识图谱',
+                top: 'top',
+                left: 'center'
+            },
+            tooltip: {
+                formatter: function(params) {
+                    if (params.dataType === 'edge') {
+                        return `${params.data.source} 到 ${params.data.target} 的关系: ${params.data.name}`;
+                    } else {
+                        return `${params.data.name} (${params.data.category})`;
+                    }
+                }
+            },
+            legend: [{
+                data: categories.map(function(a) {
+                    return a.name;
+                })
+            }],
+            series: [{
+                type: 'graph',
+                layout: 'force',
+                data: [],
+                links: [],
+                categories: categories,
+                roam: true,
+                label: {
+                    show: true,
+                    position: 'right'
+                },
+                force: {
+                    repulsion: 100,
+                    edgeLength: 200
+                },
+                lineStyle: {
+                    color: 'source',
+                    curveness: 0.3
+                },
+                emphasis: {
+                    lineStyle: {
+                        width: 5
+                    }
+                }
+            }]
+        };
+        
+        console.log('设置图表选项');
+        myChart.setOption(option);
+        
+        // 添加点击事件
+        myChart.on('click', function(params) {
+            if (params.dataType === 'node') {
+                currentSelectedNode = params.data;
+                showNodeDetails(params.data);
+            }
+        });
+        
+        console.log('图表初始化完成，开始加载数据');
+        // 加载初始数据
+        loadGraphData();
+    } catch (error) {
+        console.error('初始化图表时出错:', error);
+    }
+}
+
+// 加载图谱数据
+function loadGraphData() {
+    console.log('开始加载图谱数据...');
+    fetch('/graph/data')
+        .then(response => {
+            console.log('收到API响应:', response.status);
+            return response.json();
+        })
+        .then(data => {
+            console.log('解析的API数据:', data);
+            if (data.success) {
+                graphData = data;
+                updateChart();
+            } else {
+                console.error('加载图谱数据失败:', data.message);
+                useExampleData();
+            }
+        })
+        .catch(error => {
+            console.error('加载图谱数据失败:', error);
+            useExampleData();
+        });
+}
+
+// 使用示例数据（当API不可用时）
+function useExampleData() {
+    console.log('使用示例数据...');
+    graphData = {
+        nodes: [
+            { id: '1', name: '糖尿病', category: 'Disease', symbolSize: 40 },
+            { id: '2', name: '口渴', category: 'Symptom', symbolSize: 30 },
+            { id: '3', name: '多尿', category: 'Symptom', symbolSize: 30 },
+            { id: '4', name: '内分泌科', category: 'Department', symbolSize: 30 },
+            { id: '5', name: '胰岛素', category: 'Drug', symbolSize: 30 },
+            { id: '6', name: '新鲜蔬菜', category: 'Food', symbolSize: 30 },
+            { id: '7', name: '血糖测定', category: 'Check', symbolSize: 30 },
+            { id: '8', name: '高血压', category: 'Disease', symbolSize: 40 },
+            { id: '9', name: '降糖药', category: 'Producer', symbolSize: 35 }
+        ],
+        links: [
+            { source: '1', target: '2', name: 'has_symptom' },
+            { source: '1', target: '3', name: 'has_symptom' },
+            { source: '1', target: '4', name: 'belongs_to' },
+            { source: '1', target: '5', name: 'common_drug' },
+            { source: '1', target: '6', name: 'do_eat' },
+            { source: '1', target: '7', name: 'need_check' },
+            { source: '1', target: '8', name: 'acompany_with' },
+            { source: '9', target: '5', name: 'drugs_of' }
+        ]
+    };
+    console.log('示例数据准备完毕，即将更新图表...');
+    // 给一点延迟确保DOM和ECharts都已准备好
+    setTimeout(() => {
+        updateChart();
+        console.log('图表更新完成');
+    }, 500);
+}
+
+// 更新图表数据
+function updateChart() {
+    try {
+        console.log('开始更新图表，数据:', graphData);
+        if (!myChart) {
+            console.error('ECharts实例未初始化');
+            initChart();
+            return;
+        }
+        
+        const formattedNodes = graphData.nodes.map(node => ({
+            ...node,
+            category: getCategoryIndex(node.category)
+        }));
+        
+        console.log('处理后的节点数据:', formattedNodes);
+        
+        myChart.setOption({
+            series: [{
+                data: formattedNodes,
+                links: graphData.links
+            }]
+        });
+        
+        console.log('图表更新完成');
+    } catch (error) {
+        console.error('更新图表时出错:', error);
+    }
+}
+
+// 应用筛选
+function applyFilters() {
+    const entityType = document.getElementById('entity-type-filter').value;
+    const relationType = document.getElementById('relation-type-filter').value;
+    const searchTerm = document.getElementById('entity-search').value.trim();
+    
+    const filters = {
+        entityType: entityType === 'all' ? null : entityType,
+        relationType: relationType === 'all' ? null : relationType,
+        searchTerm: searchTerm === '' ? null : searchTerm
+    };
+    
+    fetch('/graph/filter', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(filters)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            graphData = data;
+            updateChart();
+        } else {
+            alert('筛选数据失败: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('筛选图谱数据失败:', error);
+        alert('筛选数据时出错，请稍后再试');
+    });
+}
+
+// 重置筛选
+function resetFilters() {
+    document.getElementById('entity-type-filter').value = 'all';
+    document.getElementById('relation-type-filter').value = 'all';
+    document.getElementById('entity-search').value = '';
+    loadGraphData();
+}
+
+// 搜索实体
+function searchEntity() {
+    const searchTerm = document.getElementById('entity-search').value.trim();
+    if (searchTerm === '') {
+        return;
+    }
+    
+    fetch(`/graph/search?term=${encodeURIComponent(searchTerm)}`)
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            graphData = data;
+            updateChart();
+        } else {
+            alert('搜索失败: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('搜索实体失败:', error);
+        alert('搜索时出错，请稍后再试');
+    });
+}
+
+// 添加节点
+function addNode() {
+    const nodeType = document.getElementById('node-type').value;
+    const nodeName = document.getElementById('node-name').value.trim();
+    
+    if (nodeName === '') {
+        alert('请输入节点名称');
+        return;
+    }
+    
+    fetch('/graph/add_node', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            type: nodeType,
+            name: nodeName
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('节点添加成功');
+            document.getElementById('node-name').value = '';
+            loadGraphData();
+        } else {
+            alert('节点添加失败: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('添加节点失败:', error);
+        alert('添加节点时出错，请稍后再试');
+    });
+}
+
+// 添加关系
+function addRelation() {
+    const sourceNode = document.getElementById('source-node').value.trim();
+    const relationType = document.getElementById('relation-type').value;
+    const targetNode = document.getElementById('target-node').value.trim();
+    
+    if (sourceNode === '' || targetNode === '') {
+        alert('请输入源节点和目标节点');
+        return;
+    }
+    
+    fetch('/graph/add_relation', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            source: sourceNode,
+            type: relationType,
+            target: targetNode
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('关系添加成功');
+            document.getElementById('source-node').value = '';
+            document.getElementById('target-node').value = '';
+            loadGraphData();
+        } else {
+            alert('关系添加失败: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('添加关系失败:', error);
+        alert('添加关系时出错，请稍后再试');
+    });
+}
+
+// 删除选中节点
+function deleteSelected() {
+    if (!currentSelectedNode) {
+        alert('请先选择要删除的节点');
+        return;
+    }
+    
+    if (confirm(`确定要删除节点 "${currentSelectedNode.name}" 吗？相关的关系也会被删除。`)) {
+        fetch('/graph/delete_node', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                id: currentSelectedNode.id
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('节点删除成功');
+                currentSelectedNode = null;
+                loadGraphData();
+            } else {
+                alert('节点删除失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('删除节点失败:', error);
+            alert('删除节点时出错，请稍后再试');
+        });
+    }
+}
+
+// 显示节点详情
+function showNodeDetails(node) {
+    console.log('选中节点:', node);
+    
+    // 显示基本信息
+    document.getElementById('node-details-panel').style.display = 'block';
+    document.getElementById('detail-name').textContent = node.name;
+    document.getElementById('detail-type').textContent = node.category;
+    document.getElementById('detail-id').textContent = node.id;
+    
+    // 获取节点详细信息
+    fetch(`/graph/node_detail?id=${encodeURIComponent(node.id)}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                let extraInfoHtml = '';
+                
+                // 显示属性信息
+                if (data.properties && Object.keys(data.properties).length > 0) {
+                    extraInfoHtml += '<h6>属性信息:</h6><dl class="row">';
+                    
+                    for (const [key, value] of Object.entries(data.properties)) {
+                        if (key !== 'name' && key !== 'id') { // 跳过已显示的基本属性
+                            extraInfoHtml += `
+                                <dt class="col-sm-4">${key}</dt>
+                                <dd class="col-sm-8">${value}</dd>
+                            `;
+                        }
+                    }
+                    
+                    extraInfoHtml += '</dl>';
+                }
+                
+                // 显示关系信息
+                if (data.relationships && data.relationships.length > 0) {
+                    extraInfoHtml += '<h6 class="mt-3">相关关系:</h6><ul class="list-group">';
+                    
+                    // 按关系类型和方向分组
+                    const groupedRelations = {};
+                    data.relationships.forEach(rel => {
+                        const key = `${rel.type_name} (${rel.direction === 'outgoing' ? '出' : '入'})`;
+                        if (!groupedRelations[key]) {
+                            groupedRelations[key] = [];
+                        }
+                        
+                        if (rel.direction === 'outgoing') {
+                            groupedRelations[key].push(`${rel.target_name} (${rel.target_label})`);
+                        } else {
+                            groupedRelations[key].push(`${rel.source_name} (${rel.source_label})`);
+                        }
+                    });
+                    
+                    // 显示分组关系
+                    for (const [key, nodes] of Object.entries(groupedRelations)) {
+                        extraInfoHtml += `<li class="list-group-item"><strong>${key}:</strong> ${nodes.join(', ')}</li>`;
+                    }
+                    
+                    extraInfoHtml += '</ul>';
+                }
+                
+                document.getElementById('detail-extra-info').innerHTML = extraInfoHtml;
+            } else {
+                document.getElementById('detail-extra-info').innerHTML = `
+                    <div class="alert alert-danger">
+                        加载节点详情失败: ${data.message || '未知错误'}
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            console.error('获取节点详情出错:', error);
+            document.getElementById('detail-extra-info').innerHTML = `
+                <div class="alert alert-danger">
+                    获取节点详情出错: ${error.message}
+                </div>
+            `;
+        });
+}
+
+// 页面加载完成后初始化图表
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOM内容加载完成，准备初始化图表');
+    
+    // 确保必要的DOM元素都已存在
+    const graphContainer = document.getElementById('graph-container');
+    if (!graphContainer) {
+        console.error('找不到图表容器元素，无法初始化图表');
+        return;
+    }
+    
+    // 确保echarts库已加载
+    if (typeof echarts === 'undefined') {
+        console.error('ECharts库未加载，无法初始化图表');
+        return;
+    }
+    
+    // 初始化图表
+    setTimeout(() => {
+        initChart();
+    }, 100);
+    
+    // 响应窗口大小变化
+    window.addEventListener('resize', function() {
+        if (myChart) {
+            console.log('调整图表大小');
+            myChart.resize();
+        }
+    });
+});
+</script>
+{% endblock %}

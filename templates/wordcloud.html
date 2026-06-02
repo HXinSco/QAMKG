@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+
+{% block title %}医疗知识图谱词云分析{% endblock %}
+
+{% block css %}
+{{ super() }}
+<style>
+.content-wrapper {
+    margin-left: 0px;  /* 调整左边距，避免被菜单挡住 */
+    padding: 20px;
+    margin-top: 70px;  /* 添加顶部边距，避免被导航栏遮挡 */
+}
+.card {
+    border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+    margin-bottom: 20px;
+}
+.card-header {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #eee;
+    padding: 15px 20px;
+    border-radius: 10px 10px 0 0;
+}
+.card-title {
+    margin: 0;
+    font-weight: 600;
+    color: #333;
+}
+.filter-section {
+    margin-bottom: 20px;
+    padding: 15px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+}
+.wordcloud-container {
+    width: 100%;
+    height: 500px;
+    margin-top: 10px;
+    background-color: #FFFFFF;
+    border: 1px solid #eaeaea;
+    border-radius: 8px;
+    overflow: hidden;
+}
+.entity-type-btn {
+    margin-right: 10px;
+    margin-bottom: 10px;
+}
+.entity-type-btn.active {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+    border: none;
+}
+.data-stats {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+.stat-card {
+    flex: 1;
+    min-width: 200px;
+    padding: 15px;
+    margin: 0 10px 10px 0;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    text-align: center;
+}
+.stat-value {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 5px 0;
+}
+.stat-label {
+    color: #666;
+    font-size: 14px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="card-title">医疗知识图谱词云分析</h4>
+                </div>
+                <div class="card-body">
+                    <!-- 统计数据展示 -->
+                    <div class="data-stats">
+                        <div class="stat-card" id="diseaseCount">
+                            <div class="stat-value">0</div>
+                            <div class="stat-label">疾病总数</div>
+                        </div>
+                        <div class="stat-card" id="symptomCount">
+                            <div class="stat-value">0</div>
+                            <div class="stat-label">症状总数</div>
+                        </div>
+                        <div class="stat-card" id="drugCount">
+                            <div class="stat-value">0</div>
+                            <div class="stat-label">药品总数</div>
+                        </div>
+                        <div class="stat-card" id="foodCount">
+                            <div class="stat-value">0</div>
+                            <div class="stat-label">食物总数</div>
+                        </div>
+                        <div class="stat-card" id="relationCount">
+                            <div class="stat-value">0</div>
+                            <div class="stat-label">关系总数</div>
+                        </div>
+                    </div>
+
+                    <!-- 筛选区域 -->
+                    <div class="filter-section">
+                        <h5>实体类型筛选</h5>
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-primary entity-type-btn active" data-type="all">全部</button>
+                            <button type="button" class="btn btn-outline-primary entity-type-btn" data-type="Disease">疾病</button>
+                            <button type="button" class="btn btn-outline-primary entity-type-btn" data-type="Symptom">症状</button>
+                            <button type="button" class="btn btn-outline-primary entity-type-btn" data-type="Drug">药品</button>
+                            <button type="button" class="btn btn-outline-primary entity-type-btn" data-type="Food">食物</button>
+                            <button type="button" class="btn btn-outline-primary entity-type-btn" data-type="Check">检查</button>
+                            <button type="button" class="btn btn-outline-primary entity-type-btn" data-type="Department">科室</button>
+                            <button type="button" class="btn btn-outline-primary entity-type-btn" data-type="Producer">药品大类</button>
+                        </div>
+                    </div>
+
+                    <!-- 词云展示容器 -->
+                    <div id="wordcloudChart" class="wordcloud-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block js %}
+{{ super() }}
+<!-- 使用echarts和wordcloud -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
+<script>
+// 词云图表初始化
+const chartDom = document.getElementById('wordcloudChart');
+const wordcloudChart = echarts.init(chartDom);
+
+// 配置加载状态
+wordcloudChart.showLoading({
+    text: '正在加载医疗知识图谱数据...',
+    maskColor: 'rgba(255, 255, 255, 0.8)',
+    textColor: '#333',
+    fontSize: 16
+});
+
+// 定义每种实体类型对应的颜色
+const entityColors = {
+    'Disease': '#c41d4a',    // 疾病 - 红色
+    'Symptom': '#5a189a',    // 症状 - 紫色
+    'Drug': '#006400',       // 药品 - 绿色
+    'Food': '#023e8a',       // 食物 - 蓝色
+    'Check': '#6b4226',      // 检查 - 棕色
+    'Department': '#ae2012', // 科室 - 红棕色
+    'Producer': '#9e2a2b'    // 药品大类 - 暗红色
+};
+
+// 加载词云数据
+function loadWordCloudData(entityType = 'all') {
+    // 显示加载中
+    wordcloudChart.showLoading();
+    
+    // 清除之前的数据
+    wordcloudChart.clear();
+
+    fetch(`/wordcloud/data?type=${entityType}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // 更新统计数据
+                document.querySelector('#diseaseCount .stat-value').textContent = data.counts.Disease || 0;
+                document.querySelector('#symptomCount .stat-value').textContent = data.counts.Symptom || 0;
+                document.querySelector('#drugCount .stat-value').textContent = data.counts.Drug || 0;
+                document.querySelector('#foodCount .stat-value').textContent = data.counts.Food || 0;
+                document.querySelector('#relationCount .stat-value').textContent = data.counts.relationships || 0;
+                
+                // 确保数据存在并格式化
+                if (data.words && data.words.length > 0) {
+                    // 设置新的词云配置
+                    const option = {
+                        title: {
+                            text: '医疗知识图谱词云',
+                            left: 'center',
+                            top: 0,
+                            textStyle: {
+                                fontSize: 24
+                            }
+                        },
+                        tooltip: {
+                            show: true,
+                            backgroundColor: 'rgba(50, 50, 50, 0.9)',
+                            borderColor: 'rgba(255,255,255,0.3)',
+                            borderWidth: 1,
+                            textStyle: {
+                                fontSize: 14,
+                                color: '#fff'
+                            },
+                            formatter: function(params) {
+                                const value = params.value || 0;
+                                return `${params.name}<br/>关联度: ${value}`;
+                            }
+                        },
+                        series: [{
+                            type: 'wordCloud',
+                            // 使用圆形布局
+                            shape: 'circle',
+                            // 设置位置
+                            left: 'center',
+                            top: 'center',
+                            right: null,
+                            bottom: null,
+                            // 设置词云大小
+                            width: '90%',
+                            height: '90%',
+                            // 设置字体大小范围
+                            sizeRange: [16, 50],
+                            // 设置旋转范围
+                            rotationRange: [-45, 45],
+                            rotationStep: 10,
+                            // 设置网格大小
+                            gridSize: 6,
+                            // 设置绘制方式
+                            drawOutOfBound: false,
+                            // 设置全局文字样式
+                            textStyle: {
+                                fontFamily: 'Microsoft YaHei, sans-serif',
+                                fontWeight: 'bold'
+                            },
+                            // 鼠标悬停效果
+                            emphasis: {
+                                focus: 'self',
+                                textStyle: {
+                                    fontWeight: 'bold',
+                                    shadowBlur: 10,
+                                    shadowColor: 'rgba(0, 0, 0, 0.3)'
+                                }
+                            },
+                            // 词云数据
+                            data: data.words.map(item => {
+                                const entityType = item.category || 'Unknown';
+                                const color = entityColors[entityType] || '#333';
+                                
+                                return {
+                                    name: item.name,
+                                    value: item.value,
+                                    category: entityType,
+                                    textStyle: {
+                                        color: color
+                                    },
+                                    emphasis: {
+                                        textStyle: {
+                                            color: color
+                                        }
+                                    }
+                                };
+                            })
+                        }]
+                    };
+                    
+                    // 应用配置
+                    wordcloudChart.setOption(option);
+                    
+                    // 延迟刷新，确保渲染完成
+                    setTimeout(() => {
+                        wordcloudChart.resize();
+                    }, 200);
+                } else {
+                    wordcloudChart.setOption({
+                        title: {
+                            text: '暂无数据',
+                            left: 'center',
+                            top: 'center',
+                            textStyle: {
+                                fontSize: 20,
+                                color: '#999'
+                            }
+                        }
+                    });
+                }
+            } else {
+                console.error('加载词云数据失败:', data.message);
+                wordcloudChart.setOption({
+                    title: {
+                        text: '数据加载失败',
+                        left: 'center',
+                        top: 'center',
+                        textStyle: {
+                            fontSize: 20,
+                            color: '#999'
+                        }
+                    }
+                });
+            }
+            // 隐藏加载动画
+            wordcloudChart.hideLoading();
+        })
+        .catch(error => {
+            console.error('请求词云数据时出错:', error);
+            wordcloudChart.hideLoading();
+            wordcloudChart.setOption({
+                title: {
+                    text: '网络请求错误',
+                    left: 'center',
+                    top: 'center',
+                    textStyle: {
+                        fontSize: 20,
+                        color: '#999'
+                    }
+                }
+            });
+        });
+}
+
+// 实体类型按钮点击事件
+document.querySelectorAll('.entity-type-btn').forEach(button => {
+    button.addEventListener('click', function() {
+        // 移除所有按钮的active类
+        document.querySelectorAll('.entity-type-btn').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        
+        // 为当前按钮添加active类
+        this.classList.add('active');
+        
+        // 获取并加载对应类型的词云数据
+        const entityType = this.getAttribute('data-type');
+        loadWordCloudData(entityType);
+    });
+});
+
+// 窗口大小变化时自动调整词云大小
+window.addEventListener('resize', function() {
+    if (wordcloudChart) {
+        wordcloudChart.resize();
+    }
+});
+
+// 页面加载时初始化词云
+document.addEventListener('DOMContentLoaded', function() {
+    loadWordCloudData();
+});
+</script>
+{% endblock %}
