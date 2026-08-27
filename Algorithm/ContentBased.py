@@ -39,7 +39,7 @@ class ContentBasedRecommender:
             )
 
             # 生成 TF-IDF 特征
-            self.tfidf_vectorizer = TfidfVectorizer(stop_words='english', max_features=1000)
+            self.tfidf_vectorizer = TfidfVectorizer(stop_words='english', max_features=10000)
             self.movie_features = self.tfidf_vectorizer.fit_transform(movies['combined_features'])
             self.movie_ids = movies['movieId'].tolist()
             return True

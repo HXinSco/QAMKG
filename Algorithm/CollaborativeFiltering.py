@@ -26,7 +26,7 @@ class CollaborativeFiltering:
                 n_factors=30,  # 减少隐因子数量，防止过拟合
                 n_epochs=50,  # 增加训练轮次
                 lr_all=0.007,  # 调整学习率
-                reg_all=0.05,  # 增强正则化
+                reg_all=0.06,  # 增强正则化
                 random_state=42  # 固定随机种子
             )
             self.model.fit(self.trainset)
